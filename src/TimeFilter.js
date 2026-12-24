@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 
 export default function TimeFilter({ timeFilter, setTimeFilter }) {
   const options = [
@@ -38,3 +39,8 @@ export default function TimeFilter({ timeFilter, setTimeFilter }) {
     </div>
   );
 }
+
+TimeFilter.propTypes = {
+  timeFilter: PropTypes.oneOf(['all', '24h', '48h', '72h']).isRequired,
+  setTimeFilter: PropTypes.func.isRequired,
+};
