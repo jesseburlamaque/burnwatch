@@ -63,7 +63,8 @@ The frontend uses a **flat file structure** (no `components/hooks/utils` subfold
 | `geoUtils.js` | Pure Utils | Pure geospatial, CSV, and time functions: `normalizeGeoJSON`, `getBBox`, `validateROI`, `isInsideROI`, `parseFirmsCsv`, `filterByTime`. | GeoJSON / CSV / hotspot array | Normalized GeoJSON / bbox / filtered array |
 | `mapConfig.js` | Config | Sensor color palette and sensor constant arrays. | — | `sensorColors`, `DEFAULT_SENSOR_COLOR`, `SENSOR_TYPES`, `FIRMS_SENSORS` |
 | `SensorMarkers.js` | Component | Renders color-coded `CircleMarker` + `Popup` for a specific sensor (`pmIgnore`), applying `timeFilter` via `filterByTime`. | `data`, `sensorName`, `timeFilter` | `<LayerGroup>` of circle markers |
-| `TimeFilter.js` | Component | Radio button group for selecting `all`, `24h`, `48h`, or `72h`. | `timeFilter`, `setTimeFilter` | Styled radio inputs |
+| `TimeFilter.js` | Component | Accessible `<fieldset>`/`<legend>` radio group for selecting `all`, `24h`, `48h`, or `72h` (keys `1`–`4`). | `timeFilter`, `setTimeFilter` | Styled radio inputs |
+| `KeyboardBar.js` | Component | Omarchy-inspired bottom keybinding bar showing active modes and clickable keyboard shortcuts (`P`, `R`, `E`, `X`, `Esc`, `1`–`4`, `Tab`). | `activeMode`, `hasROI`, `onCommand` | Footer shortcut bar |
 | `ErrorBoundary.js` | Component | React Error Boundary wrapping the app with a friendly recovery screen. | `children` | Rendered tree or fallback UI |
 
 **How it works:** The map opens clean and ready for drawing anywhere in the world. When the user draws or edits a polygon/rectangle in `ROIDrawControl`, `App` updates `roi` and `useFireData(roi)` validates the area, checks the per-bbox cache in `localStorage`, fetches all 4 NASA FIRMS sensors in parallel (aborting any in-flight request if the ROI changes), and filters hotspots inside the exact polygon. `App` passes the results to `SensorMarkers` (one overlay per sensor inside `LayersControl`), which applies `timeFilter` before rendering.
@@ -164,11 +165,11 @@ Make sure to add the REACT_APP_FIRMS_KEY variable in the Site Settings > Environ
 | 🟩 Feito | Refatoracao | Componentizar App.js (387 linhas → 7 arquivos separados) |
 | 🟩 Feito | Refatoracao | Adicionar Error Boundary |
 | 🟩 Feito | Refatoracao | Adicionar PropTypes ou TypeScript (PropTypes) |
-| 🟥 Pendente | Refatoracao | Acessibilidade (ARIA labels, navegacao por teclado) |
+| 🟩 Feito | Refatoracao | Acessibilidade (ARIA labels, fieldset/legend, foco e navegacao por teclado) |
 | 🟥 Pendente | Melhoria | Filtro por data ou intensidade (brightness) |
 | 🟥 Pendente | Melhoria | Comparacao entre sensores |
 | 🟥 Pendente | Melhoria | Animacao temporal dos focos |
 | 🟥 Pendente | Melhoria | Dados historicos FIRMS |
 | 🟩 Feito | Melhoria | Cache local para evitar requisicoes repetidas a API FIRMS |
 | 🟩 Feito | Melhoria | Buscar apenas coordenadas da ROI ao inves de 'world' inteiro na API FIRMS |
-| 🟥 Pendente | Melhoria | Responsividade (media queries) |
+| 🟩 Feito | Melhoria | Responsividade (media queries) |
