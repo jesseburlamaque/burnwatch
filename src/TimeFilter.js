@@ -1,40 +1,46 @@
 import React from 'react';
+import PropTypes from 'prop-types';
+
+const TIME_OPTIONS = [
+  { value: 'all', label: '5 dias', fullLabel: 'Todos os focos dos últimos 5 dias', keyHint: '1' },
+  { value: '24h', label: '24h', fullLabel: 'Focos das últimas 24 horas', keyHint: '2' },
+  { value: '48h', label: '48h', fullLabel: 'Focos das últimas 48 horas', keyHint: '3' },
+  { value: '72h', label: '72h', fullLabel: 'Focos das últimas 72 horas', keyHint: '4' },
+];
 
 export default function TimeFilter({ timeFilter, setTimeFilter }) {
-  const options = [
-    { value: 'all', label: 'Todos os focos (5 dias)' },
-    { value: '24h', label: 'Últimas 24h' },
-    { value: '48h', label: 'Últimas 48h' },
-    { value: '72h', label: 'Últimas 72h' },
-  ];
-
   return (
-    <div style={{
-      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-      padding: '15px',
-      borderRadius: '8px',
-      boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-      margin: '10px 0',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '15px',
-      flexWrap: 'wrap'
-    }}>
-      <span style={{ fontWeight: 'bold', color: '#333' }}>🕒 Filtrar por tempo:</span>
-
-      {options.map(opt => (
-        <label key={opt.value} style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-          <input
-            type="radio"
-            name="timeFilter"
-            value={opt.value}
-            checked={timeFilter === opt.value}
-            onChange={(e) => setTimeFilter(e.target.value)}
-            style={{ marginRight: '5px' }}
-          />
-          {opt.label}
-        </label>
-      ))}
-    </div>
+    <fieldset className="time-filter">
+      <legend className="time-filter-legend">Período:</legend>
+      <div className="time-filter-options" role="radiogroup" aria-label="Filtrar focos por período">
+        {TIME_OPTIONS.map(opt => {
+          const isChecked = timeFilter === opt.value;
+          return (
+            <label
+              key={opt.value}
+              className={`time-filter-option${isChecked ? ' time-filter-option--checked' : ''}`}
+              title={`${opt.fullLabel} (atalho: ${opt.keyHint})`}
+            >
+              <input
+                type="radio"
+                name="timeFilter"
+                value={opt.value}
+                checked={isChecked}
+                onChange={e => setTimeFilter(e.target.value)}
+                className="time-filter-input"
+                aria-label={opt.fullLabel}
+              />
+              <kbd className="om-kbd" aria-hidden="true">{opt.keyHint}</kbd>
+              <span>{opt.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
+
+TimeFilter.propTypes = {
+  timeFilter: PropTypes.oneOf(['all', '24h', '48h', '72h']).isRequired,
+  setTimeFilter: PropTypes.func.isRequired,
+};
