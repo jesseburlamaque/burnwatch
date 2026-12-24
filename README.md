@@ -21,31 +21,33 @@ The goal was to **explore the integration between `React`, `Leaflet`, and public
 
 ## Features
 
-- Displays the most recent fire hotspots (last few days)
-- Filters hotspots **within a specific geographic area (ROI)** defined by a GeoJSON file
-- Custom icons for each sensor type (MODIS, VIIRS)
-- Automatic zoom adjustment based on the ROI area
-- Explanatory legend with the sensors used
+- Interactive polygon and rectangle drawing (Leaflet Geoman) to inspect fire hotspots in **any geographic region**
+- Displays the most recent fire hotspots (last 5 days via NASA FIRMS NRT)
+- Exact polygon filtering via Turf.js with bounding-box validation and per-region `localStorage` caching
+- Custom minimal icons for each sensor type (MODIS, VIIRS) unified in the map layer control
+- Temporal filtering (`24h`, `48h`, `72h`, or `5 days`) and graceful handling of partial sensor failures
 
 ---
 ## Pipeline Architecture
+**Interactive ROI Selection**
+The user draws (or edits) a polygon or rectangle anywhere on the Leaflet map via `ROIDrawControl` (`@geoman-io/leaflet-geoman-free`). `geoUtils.js` normalizes coordinates and validates the bounding box span before querying the API.
+
 **API Request**
-Fetches CSV data from NASA FIRMS API for each sensor: MODIS, VIIRS S-NPP, VIIRS NOAA-20, and VIIRS NOAA-21.
+Fetches CSV data from NASA FIRMS API for each sensor (`MODIS`, `VIIRS S-NPP`, `VIIRS NOAA-20`, `VIIRS NOAA-21`) using the ROI bounding box, with `AbortController` to cancel superseded requests and per-bbox caching in `localStorage`.
 
 **CSV Parsing & Normalization**
-Parses rows, assigns sensor label, and converts coordinates to numeric format. Each line becomes a JavaScript object with hotspot metadata.
+`parseFirmsCsv` parses rows, validates headers, assigns the sensor label, and converts coordinates to numeric format.
 
 **ROI Filtering**
-Uses Turf.js to check which points fall within the defined GeoJSON region of interest (ROI) - `@turf/boolean-point-in-polygon`
+Uses Turf.js (`@turf/boolean-point-in-polygon`) to keep only hotspots inside the drawn polygon.
 
 **Mapping & Visualization**
-Displays filtered fire points on a Leaflet map, using a custom icon per sensor.
-- `<Marker>` component is rendered with `icon={sensorIcons[point.sensor]}`
-- A `<Popup>` shows additional data (brightness, date, satellite, etc.)
-- The `FitBoundsToROI` function centers the map based on the GeoJSON boundaries.
+Displays filtered fire points on a persistent Leaflet map, using a custom icon per sensor.
+- `<Marker>` component is rendered with `icon={sensorIcons[point.sensor]}` and `pmIgnore` so drawing tools do not alter fire markers
+- A `<Popup>` shows additional data (brightness, date, time, satellite)
 
 **Deployment**
-Built with React and deployed via Netlify, using .env variables to protect the API key.
+Built with React and deployed via Netlify, using `.env` variables to protect the API key.
 
 ---
 
@@ -55,16 +57,16 @@ The frontend uses a **flat file structure** (no `components/hooks/utils` subfold
 
 | File | Type | Responsibility | Inputs | Outputs |
 |------|------|----------------|--------|---------|
-| `App.js` | Container | Orchestrates the app. Holds `timeFilter` state and renders the map, controls, and legend. | `useFireData()` return | JSX layout |
-| `useFireData.js` | Custom Hook | Fetches FIRMS data for all 4 sensors in parallel, caches results in `sessionStorage`, parses CSV, and filters by ROI. | `REACT_APP_FIRMS_KEY` env var | `{ fireData, loading, error }` |
-| `geoUtils.js` | Pure Utils | Geospatial and time functions: `isInsideROI`, `getBBox`, `filterByTime`. | GeoJSON / raw data | Boolean / string / filtered array |
-| `mapConfig.js` | Config | Leaflet icon definitions and sensor constant arrays. | Static image imports | `sensorIcons`, `SENSOR_TYPES`, `FIRMS_SENSORS` |
+| `App.js` | Container | Orchestrates the app. Holds `roi`, `timeFilter`, and `clearTrigger` state and keeps the map mounted with status/error banners and controls. | `useFireData(roi)` return | JSX layout |
+| `ROIDrawControl.js` | Component | Integrates `@geoman-io/leaflet-geoman-free` for drawing, editing, dragging, and removing a single active ROI polygon or rectangle. | `onROIChange`, `clearTrigger` | `null` (Leaflet map control) |
+| `useFireData.js` | Custom Hook | Validates the ROI, fetches FIRMS data for all 4 sensors in parallel with `AbortController`, caches results per bbox in `localStorage`, parses CSV, and filters by ROI. | `roi`, `REACT_APP_FIRMS_KEY` | `{ fireData, loading, error, sensorErrors }` |
+| `geoUtils.js` | Pure Utils | Pure geospatial, CSV, and time functions: `normalizeGeoJSON`, `getBBox`, `validateROI`, `isInsideROI`, `parseFirmsCsv`, `filterByTime`. | GeoJSON / CSV / hotspot array | Normalized GeoJSON / bbox / filtered array |
+| `mapConfig.js` | Config | Leaflet icon definitions and sensor constant arrays. | Static image imports | `sensorIcons`, `sensorIconUrls`, `SENSOR_TYPES`, `FIRMS_SENSORS` |
 | `SensorMarkers.js` | Component | Renders `Marker` + `Popup` for a specific sensor, applying `timeFilter` via `filterByTime`. | `data`, `sensorName`, `timeFilter` | `<LayerGroup>` of markers |
 | `TimeFilter.js` | Component | Radio button group for selecting `all`, `24h`, `48h`, or `72h`. | `timeFilter`, `setTimeFilter` | Styled radio inputs |
-| `Legend.js` | Component | Floating legend showing active sensor icons and current filter status. | `timeFilter` | Positioned `<div>` with icons |
-| `FitBoundsToROI.js` | Component | Leaflet effect that auto-zooms the map to the ROI GeoJSON bounds. | `geojson` | `null` (side effect) |
+| `ErrorBoundary.js` | Component | React Error Boundary wrapping the app with a friendly recovery screen. | `children` | Rendered tree or fallback UI |
 
-**How it works:** The `App` component calls `useFireData()` once on mount. The hook fetches data from NASA FIRMS in parallel, caches it, and returns `fireData`. The `App` then passes this array down to `SensorMarkers` (one instance per sensor), which filters it by `timeFilter` before rendering. `TimeFilter` and `Legend` are purely presentational and receive only the state they need. This separation makes unit testing (`geoUtils.js`) and future features (animations, intensity filters) straightforward.
+**How it works:** The map opens clean and ready for drawing anywhere in the world. When the user draws or edits a polygon/rectangle in `ROIDrawControl`, `App` updates `roi` and `useFireData(roi)` validates the area, checks the per-bbox cache in `localStorage`, fetches all 4 NASA FIRMS sensors in parallel (aborting any in-flight request if the ROI changes), and filters hotspots inside the exact polygon. `App` passes the results to `SensorMarkers` (one overlay per sensor inside `LayersControl`), which applies `timeFilter` before rendering.
 
 **Possible Future Extensions**
 - Add filtering by date or intensity
@@ -142,6 +144,7 @@ Make sure to add the REACT_APP_FIRMS_KEY variable in the Site Settings > Environ
 | 🟩 Feito | Funcionalidade | Integracao API FIRMS (MODIS, VIIRS S-NPP, NOAA-20, NOAA-21) |
 | 🟩 Feito | Funcionalidade | Parse de CSV e normalizacao dos dados |
 | 🟩 Feito | Funcionalidade | Filtro por ROI via Turf.js |
+| 🟩 Feito | Funcionalidade | Desenho interativo de ROI (poligono/retangulo) em qualquer regiao |
 | 🟩 Feito | Funcionalidade | Icones personalizados por tipo de sensor |
 | 🟩 Feito | Funcionalidade | Filtro temporal (24h/48h/72h/todos) |
 | 🟩 Feito | Funcionalidade | Camada base (OSM, OpenTopoMap, Stadia) |
@@ -155,12 +158,12 @@ Make sure to add the REACT_APP_FIRMS_KEY variable in the Site Settings > Environ
 | 🟩 Feito | Correcao | Falha de um sensor derruba todos os dados |
 | 🟥 Pendente | Seguranca | Rotacionar chaves API (FIRMS e Stadia expostas no git) |
 | 🟩 Feito | Seguranca | Impedir versionamento do `.env` |
-| 🟥 Pendente | Teste | Testes unitarios: `isInsideROI`, `filterByTime`, parse CSV |
+| 🟩 Feito | Teste | Testes unitarios: `isInsideROI`, `filterByTime`, parse CSV e cache por bbox |
 | 🟥 Pendente | Teste | Testes de integracao: fluxo fetch → parse → filtro → mapa |
 | 🟥 Pendente | Teste | Smoke tests: App renderiza sem crash, loading e error states |
 | 🟩 Feito | Refatoracao | Componentizar App.js (387 linhas → 7 arquivos separados) |
-| 🟥 Pendente | Refatoracao | Adicionar Error Boundary |
-| 🟥 Pendente | Refatoracao | Adicionar PropTypes ou TypeScript |
+| 🟩 Feito | Refatoracao | Adicionar Error Boundary |
+| 🟩 Feito | Refatoracao | Adicionar PropTypes ou TypeScript (PropTypes) |
 | 🟥 Pendente | Refatoracao | Acessibilidade (ARIA labels, navegacao por teclado) |
 | 🟥 Pendente | Melhoria | Filtro por data ou intensidade (brightness) |
 | 🟥 Pendente | Melhoria | Comparacao entre sensores |
