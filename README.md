@@ -24,7 +24,7 @@ The goal was to **explore the integration between `React`, `Leaflet`, and public
 - Interactive polygon and rectangle drawing (Leaflet Geoman) to inspect fire hotspots in **any geographic region**
 - Displays the most recent fire hotspots (last 5 days via NASA FIRMS NRT)
 - Exact polygon filtering via Turf.js with bounding-box validation and per-region `localStorage` caching
-- Custom minimal icons for each sensor type (MODIS, VIIRS) unified in the map layer control
+- Lightweight color-coded vector dots (`CircleMarker`) for each sensor type (MODIS, VIIRS) unified in the map layer control
 - Temporal filtering (`24h`, `48h`, `72h`, or `5 days`) and graceful handling of partial sensor failures
 
 ---
@@ -42,8 +42,8 @@ Fetches CSV data from NASA FIRMS API for each sensor (`MODIS`, `VIIRS S-NPP`, `V
 Uses Turf.js (`@turf/boolean-point-in-polygon`) to keep only hotspots inside the drawn polygon.
 
 **Mapping & Visualization**
-Displays filtered fire points on a persistent Leaflet map, using a custom icon per sensor.
-- `<Marker>` component is rendered with `icon={sensorIcons[point.sensor]}` and `pmIgnore` so drawing tools do not alter fire markers
+Displays filtered fire points on a persistent Leaflet map, using color-coded `CircleMarker` dots per sensor.
+- `<CircleMarker>` renders compact, translucent vector dots colored by `sensorColors[sensorName]` with `pmIgnore` so drawing tools do not alter fire markers
 - A `<Popup>` shows additional data (brightness, date, time, satellite)
 
 **Deployment**
@@ -61,8 +61,8 @@ The frontend uses a **flat file structure** (no `components/hooks/utils` subfold
 | `ROIDrawControl.js` | Component | Integrates `@geoman-io/leaflet-geoman-free` for drawing, editing, dragging, and removing a single active ROI polygon or rectangle. | `onROIChange`, `clearTrigger` | `null` (Leaflet map control) |
 | `useFireData.js` | Custom Hook | Validates the ROI, fetches FIRMS data for all 4 sensors in parallel with `AbortController`, caches results per bbox in `localStorage`, parses CSV, and filters by ROI. | `roi`, `REACT_APP_FIRMS_KEY` | `{ fireData, loading, error, sensorErrors }` |
 | `geoUtils.js` | Pure Utils | Pure geospatial, CSV, and time functions: `normalizeGeoJSON`, `getBBox`, `validateROI`, `isInsideROI`, `parseFirmsCsv`, `filterByTime`. | GeoJSON / CSV / hotspot array | Normalized GeoJSON / bbox / filtered array |
-| `mapConfig.js` | Config | Leaflet icon definitions and sensor constant arrays. | Static image imports | `sensorIcons`, `sensorIconUrls`, `SENSOR_TYPES`, `FIRMS_SENSORS` |
-| `SensorMarkers.js` | Component | Renders `Marker` + `Popup` for a specific sensor, applying `timeFilter` via `filterByTime`. | `data`, `sensorName`, `timeFilter` | `<LayerGroup>` of markers |
+| `mapConfig.js` | Config | Sensor color palette and sensor constant arrays. | — | `sensorColors`, `DEFAULT_SENSOR_COLOR`, `SENSOR_TYPES`, `FIRMS_SENSORS` |
+| `SensorMarkers.js` | Component | Renders color-coded `CircleMarker` + `Popup` for a specific sensor (`pmIgnore`), applying `timeFilter` via `filterByTime`. | `data`, `sensorName`, `timeFilter` | `<LayerGroup>` of circle markers |
 | `TimeFilter.js` | Component | Radio button group for selecting `all`, `24h`, `48h`, or `72h`. | `timeFilter`, `setTimeFilter` | Styled radio inputs |
 | `ErrorBoundary.js` | Component | React Error Boundary wrapping the app with a friendly recovery screen. | `children` | Rendered tree or fallback UI |
 
