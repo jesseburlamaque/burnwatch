@@ -6,6 +6,7 @@ import './App.css';
 import { useFireData } from './useFireData';
 import { filterByTime } from './geoUtils';
 import { SENSOR_TYPES, sensorColors } from './mapConfig';
+import { resolveKeyboardAction } from './keyboardShortcuts';
 import ROIDrawControl from './ROIDrawControl';
 import SensorMarkers from './SensorMarkers';
 import TimeFilter from './TimeFilter';
@@ -15,18 +16,7 @@ const { Overlay } = LayersControl;
 
 const INITIAL_CENTER = [-14.2, -51.9];
 const INITIAL_ZOOM = 4;
-
-function isEditableTarget(target) {
-  if (!target) return false;
-  if (target.isContentEditable) return true;
-  const tag = target.tagName;
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (tag === 'INPUT') {
-    const type = (target.type || '').toLowerCase();
-    return type !== 'radio' && type !== 'checkbox' && type !== 'button';
-  }
-  return false;
-}
+const TIME_FILTER_ORDER = ['all', '24h', '48h', '72h'];
 
 function App() {
   const [roi, setRoi] = useState(null);
@@ -56,41 +46,40 @@ function App() {
     setActiveMode(nextMode);
   }, []);
 
+  const handleCycleTimeFilter = useCallback(() => {
+    setTimeFilter(prev => {
+      const idx = TIME_FILTER_ORDER.indexOf(prev);
+      return TIME_FILTER_ORDER[(idx + 1) % TIME_FILTER_ORDER.length];
+    });
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = event => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
+      const action = resolveKeyboardAction(event, {
+        hasROI: Boolean(roi),
+        activeMode,
+      });
+      if (!action) return;
 
-      const key = event.key.toLowerCase();
+      event.preventDefault();
+      event.stopPropagation();
 
-      if (key === 'p') {
-        event.preventDefault();
-        issueCommand('polygon');
-      } else if (key === 'r') {
-        event.preventDefault();
-        issueCommand('rectangle');
-      } else if (key === 'e' && roi) {
-        event.preventDefault();
-        issueCommand('edit');
-      } else if (key === 'x' && roi) {
-        event.preventDefault();
-        issueCommand('clear');
-      } else if (key === 'escape') {
-        issueCommand('cancel');
-      } else if (key === '1') {
-        setTimeFilter('all');
-      } else if (key === '2') {
-        setTimeFilter('24h');
-      } else if (key === '3') {
-        setTimeFilter('48h');
-      } else if (key === '4') {
-        setTimeFilter('72h');
+      if (action.type === 'command') {
+        issueCommand(action.command);
+      } else if (action.type === 'timeFilter') {
+        setTimeFilter(action.value);
+        if (document.activeElement?.name === 'timeFilter') {
+          const targetRadio = document.querySelector(
+            `input[name="timeFilter"][value="${action.value}"]`
+          );
+          if (targetRadio) targetRadio.focus();
+        }
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [issueCommand, roi]);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [activeMode, issueCommand, roi]);
 
   let statusDotClass = 'status-dot';
   let statusText = 'Desenhe um polígono (P) ou retângulo (R) no mapa para consultar os focos de calor.';
@@ -232,7 +221,13 @@ function App() {
         </MapContainer>
       </main>
 
-      <KeyboardBar activeMode={activeMode} hasROI={Boolean(roi)} onCommand={issueCommand} />
+      <KeyboardBar
+        activeMode={activeMode}
+        hasROI={Boolean(roi)}
+        timeFilter={timeFilter}
+        onCommand={issueCommand}
+        onCycleTimeFilter={handleCycleTimeFilter}
+      />
     </div>
   );
 }

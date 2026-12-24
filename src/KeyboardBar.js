@@ -1,7 +1,20 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 
-export default function KeyboardBar({ activeMode, hasROI, onCommand }) {
+const TIME_FILTER_LABELS = {
+  all: '5d',
+  '24h': '24h',
+  '48h': '48h',
+  '72h': '72h',
+};
+
+export default function KeyboardBar({
+  activeMode,
+  hasROI,
+  timeFilter,
+  onCommand,
+  onCycleTimeFilter,
+}) {
   const [expanded, setExpanded] = useState(false);
 
   const items = [
@@ -47,6 +60,8 @@ export default function KeyboardBar({ activeMode, hasROI, onCommand }) {
     },
   ];
 
+  const activePeriodLabel = TIME_FILTER_LABELS[timeFilter] || '5d';
+
   return (
     <footer className="keyboard-bar" aria-label="Comandos de teclado">
       <button
@@ -83,11 +98,18 @@ export default function KeyboardBar({ activeMode, hasROI, onCommand }) {
           </li>
         ))}
 
-        <li className="keyboard-bar-item" aria-label="Teclas 1 a 4 alteram o filtro de período">
-          <kbd className="om-kbd">1</kbd>
-          <span aria-hidden="true">-</span>
-          <kbd className="om-kbd">4</kbd>
-          <span>Período</span>
+        <li className="keyboard-bar-item">
+          <button
+            type="button"
+            className="keyboard-bar-action"
+            onClick={onCycleTimeFilter}
+            aria-label={`Alternar período do filtro (atual: ${activePeriodLabel}, teclas 1 a 4)`}
+          >
+            <kbd className="om-kbd">1</kbd>
+            <span aria-hidden="true">-</span>
+            <kbd className="om-kbd">4</kbd>
+            <span>Período ({activePeriodLabel})</span>
+          </button>
         </li>
 
         <li className="keyboard-bar-item" aria-label="Tecla Tab navega entre controles">
@@ -102,5 +124,7 @@ export default function KeyboardBar({ activeMode, hasROI, onCommand }) {
 KeyboardBar.propTypes = {
   activeMode: PropTypes.oneOf(['idle', 'Polygon', 'Rectangle', 'Edit', 'Drag', 'Remove']).isRequired,
   hasROI: PropTypes.bool.isRequired,
+  timeFilter: PropTypes.oneOf(['all', '24h', '48h', '72h']).isRequired,
   onCommand: PropTypes.func.isRequired,
+  onCycleTimeFilter: PropTypes.func.isRequired,
 };

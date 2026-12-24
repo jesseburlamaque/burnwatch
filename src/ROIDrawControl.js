@@ -21,12 +21,24 @@ function layerToFeatureCollection(layer) {
   };
 }
 
+function getCurrentMode(map) {
+  if (!map || !map.pm) return 'idle';
+  if (map.pm.globalDrawModeEnabled()) {
+    const shape = map.pm.Draw.getActiveShape();
+    if (shape === 'Polygon' || shape === 'Rectangle') return shape;
+  }
+  if (map.pm.globalEditModeEnabled()) return 'Edit';
+  if (map.pm.globalDragModeEnabled()) return 'Drag';
+  if (map.pm.globalRemovalModeEnabled()) return 'Remove';
+  return 'idle';
+}
+
 function disableAllModes(map) {
   if (!map || !map.pm) return;
-  map.pm.disableDraw();
-  map.pm.disableGlobalEditMode();
-  map.pm.disableGlobalDragMode();
-  map.pm.disableGlobalRemovalMode();
+  if (map.pm.globalDrawModeEnabled()) map.pm.disableDraw();
+  if (map.pm.globalEditModeEnabled()) map.pm.disableGlobalEditMode();
+  if (map.pm.globalDragModeEnabled()) map.pm.disableGlobalDragMode();
+  if (map.pm.globalRemovalModeEnabled()) map.pm.disableGlobalRemovalMode();
 }
 
 export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
@@ -50,6 +62,7 @@ export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
     map.pm.setGlobalOptions({
       allowSelfIntersection: false,
       allowSelfIntersectionEdit: false,
+      finishOnEnter: true,
       pathOptions: ROI_PATH_OPTIONS,
     });
 
@@ -73,9 +86,9 @@ export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
       onROIChangeRef.current(layerToFeatureCollection(layer));
     };
 
-    const emitMode = mode => {
+    const syncMode = () => {
       if (onModeChangeRef.current) {
-        onModeChangeRef.current(mode);
+        onModeChangeRef.current(getCurrentMode(map));
       }
     };
 
@@ -105,6 +118,7 @@ export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
       layer.on('pm:edit', handleLayerUpdate);
       layer.on('pm:dragend', handleLayerUpdate);
       emitLayerROI(layer);
+      syncMode();
     };
 
     const handleRemove = event => {
@@ -114,42 +128,23 @@ export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
         activeLayerRef.current = null;
         onROIChangeRef.current(null);
       }
-    };
-
-    const handleDrawToggle = event => {
-      if (event.enabled && (event.shape === 'Polygon' || event.shape === 'Rectangle')) {
-        emitMode(event.shape);
-      } else if (!event.enabled) {
-        emitMode('idle');
-      }
-    };
-
-    const handleEditToggle = event => {
-      emitMode(event.enabled ? 'Edit' : 'idle');
-    };
-
-    const handleDragToggle = event => {
-      emitMode(event.enabled ? 'Drag' : 'idle');
-    };
-
-    const handleRemoveToggle = event => {
-      emitMode(event.enabled ? 'Remove' : 'idle');
+      syncMode();
     };
 
     map.on('pm:create', handleCreate);
     map.on('pm:remove', handleRemove);
-    map.on('pm:globaldrawmodetoggled', handleDrawToggle);
-    map.on('pm:globaleditmodetoggled', handleEditToggle);
-    map.on('pm:globaldragmodetoggled', handleDragToggle);
-    map.on('pm:globalremovalmodetoggled', handleRemoveToggle);
+    map.on('pm:globaldrawmodetoggled', syncMode);
+    map.on('pm:globaleditmodetoggled', syncMode);
+    map.on('pm:globaldragmodetoggled', syncMode);
+    map.on('pm:globalremovalmodetoggled', syncMode);
 
     return () => {
       map.off('pm:create', handleCreate);
       map.off('pm:remove', handleRemove);
-      map.off('pm:globaldrawmodetoggled', handleDrawToggle);
-      map.off('pm:globaleditmodetoggled', handleEditToggle);
-      map.off('pm:globaldragmodetoggled', handleDragToggle);
-      map.off('pm:globalremovalmodetoggled', handleRemoveToggle);
+      map.off('pm:globaldrawmodetoggled', syncMode);
+      map.off('pm:globaleditmodetoggled', syncMode);
+      map.off('pm:globaldragmodetoggled', syncMode);
+      map.off('pm:globalremovalmodetoggled', syncMode);
       detachLayer(activeLayerRef.current);
       activeLayerRef.current = null;
       disableAllModes(map);
@@ -192,7 +187,9 @@ export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
       disableAllModes(map);
       if (!isSameDrawActive) {
         map.pm.enableDraw(shape);
+        map.getContainer().focus();
       }
+      if (onModeChangeRef.current) onModeChangeRef.current(getCurrentMode(map));
       return;
     }
 
@@ -202,7 +199,9 @@ export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
       disableAllModes(map);
       if (!wasEditing) {
         map.pm.enableGlobalEditMode();
+        map.getContainer().focus();
       }
+      if (onModeChangeRef.current) onModeChangeRef.current(getCurrentMode(map));
     }
   }, [command, map]);
 
