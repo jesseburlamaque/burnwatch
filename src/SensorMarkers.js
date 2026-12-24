@@ -1,20 +1,30 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { Marker, Popup, LayerGroup } from 'react-leaflet';
-import { sensorIcons, fallbackIcon } from './mapConfig';
+import { CircleMarker, Popup, LayerGroup } from 'react-leaflet';
+import { sensorColors, DEFAULT_SENSOR_COLOR } from './mapConfig';
 import { filterByTime } from './geoUtils';
+
+const MARKER_RADIUS = 4.5;
 
 export default function SensorMarkers({ data, sensorName, timeFilter }) {
   const sensorData = data.filter(point => point.sensor === sensorName);
   const filteredData = filterByTime(sensorData, timeFilter);
+  const fillColor = sensorColors[sensorName] || DEFAULT_SENSOR_COLOR;
 
   return (
     <LayerGroup>
       {filteredData.map((point, i) => (
-        <Marker
+        <CircleMarker
           key={`${sensorName}-${point.latitude}-${point.longitude}-${point.acq_date}-${point.acq_time}-${i}`}
-          position={[+point.latitude, +point.longitude]}
-          icon={sensorIcons[point.sensor] || fallbackIcon}
+          center={[+point.latitude, +point.longitude]}
+          radius={MARKER_RADIUS}
+          pathOptions={{
+            color: 'rgba(17, 24, 39, 0.55)',
+            weight: 1,
+            opacity: 0.8,
+            fillColor,
+            fillOpacity: 0.78,
+          }}
           pmIgnore
         >
           <Popup>
@@ -24,7 +34,7 @@ export default function SensorMarkers({ data, sensorName, timeFilter }) {
             Time: {point.acq_time}<br />
             Satellite: {point.satellite}
           </Popup>
-        </Marker>
+        </CircleMarker>
       ))}
     </LayerGroup>
   );

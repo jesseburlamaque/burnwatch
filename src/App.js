@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { useFireData } from './useFireData';
 import { filterByTime } from './geoUtils';
-import { SENSOR_TYPES, sensorIconUrls } from './mapConfig';
+import { SENSOR_TYPES, sensorColors } from './mapConfig';
 import ROIDrawControl from './ROIDrawControl';
 import SensorMarkers from './SensorMarkers';
 import TimeFilter from './TimeFilter';
@@ -177,7 +177,7 @@ function App() {
               <Overlay
                 key={sensorType}
                 checked
-                name={`<img src="${sensorIconUrls[sensorType]}" width="20" height="20" style="vertical-align:middle;margin-right:6px;border-radius:3px;"> ${sensorType}`}
+                name={`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${sensorColors[sensorType]};border:1px solid rgba(17,24,39,0.55);vertical-align:middle;margin-right:6px;"></span> ${sensorType}`}
               >
                 <SensorMarkers data={fireData} sensorName={sensorType} timeFilter={timeFilter} />
               </Overlay>
