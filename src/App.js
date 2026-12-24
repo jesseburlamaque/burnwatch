@@ -9,7 +9,7 @@ import ROIDrawControl from './ROIDrawControl';
 import SensorMarkers from './SensorMarkers';
 import TimeFilter from './TimeFilter';
 
-const { BaseLayer, Overlay } = LayersControl;
+const { Overlay } = LayersControl;
 
 const INITIAL_CENTER = [-14.2, -51.9];
 const INITIAL_ZOOM = 4;
@@ -20,7 +20,6 @@ function App() {
   const [clearTrigger, setClearTrigger] = useState(0);
 
   const { fireData, loading, error, sensorErrors } = useFireData(roi);
-  const stadiaKey = process.env.REACT_APP_STADIA_API_KEY;
 
   const visibleCount = useMemo(
     () => filterByTime(fireData, timeFilter).length,
@@ -149,30 +148,12 @@ function App() {
         >
           <ROIDrawControl onROIChange={handleROIChange} clearTrigger={clearTrigger} />
 
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution="© OpenStreetMap contributors"
+          />
+
           <LayersControl position="topright">
-            <BaseLayer checked name="OpenStreetMap">
-              <TileLayer
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                attribution="© OpenStreetMap contributors"
-              />
-            </BaseLayer>
-
-            <BaseLayer name="OpenTopoMap">
-              <TileLayer
-                url="https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png"
-                attribution="© OpenStreetMap contributors"
-              />
-            </BaseLayer>
-
-            {stadiaKey && (
-              <BaseLayer name="Stadia Satellite">
-                <TileLayer
-                  url={`https://tiles.stadiamaps.com/tiles/alidade_satellite/{z}/{x}/{y}.png?api_key=${stadiaKey}`}
-                  attribution="&copy; <a href='https://stadiamaps.com/'>Stadia Maps</a>, &copy; Satellite Imagery"
-                />
-              </BaseLayer>
-            )}
-
             {SENSOR_TYPES.map(sensorType => (
               <Overlay
                 key={sensorType}

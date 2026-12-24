@@ -147,7 +147,7 @@ Make sure to add the REACT_APP_FIRMS_KEY variable in the Site Settings > Environ
 | 🟩 Feito | Funcionalidade | Desenho interativo de ROI (poligono/retangulo) em qualquer regiao |
 | 🟩 Feito | Funcionalidade | Icones personalizados por tipo de sensor |
 | 🟩 Feito | Funcionalidade | Filtro temporal (24h/48h/72h/todos) |
-| 🟩 Feito | Funcionalidade | Camada base (OSM, OpenTopoMap, Stadia) |
+| 🟩 Feito | Funcionalidade | Camada base (OpenStreetMap) |
 | 🟩 Feito | Funcionalidade | Popup Clicável com metadados do foco |
 | 🟩 Feito | Funcionalidade | Legenda dos sensores |
 | 🟩 Feito | Funcionalidade | Deploy no Netlify |
@@ -156,7 +156,7 @@ Make sure to add the REACT_APP_FIRMS_KEY variable in the Site Settings > Environ
 | 🟩 Feito | Correcao | Console logs de debug esquecidos no codigo de producao |
 | 🟩 Feito | Correcao | Camada "Regiao de Interesse" vazia no LayersControl |
 | 🟩 Feito | Correcao | Falha de um sensor derruba todos os dados |
-| 🟥 Pendente | Seguranca | Rotacionar chaves API (FIRMS e Stadia expostas no git) |
+| 🟥 Pendente | Seguranca | Rotacionar chave API FIRMS e revogar chave antiga Stadia (expostas no git) |
 | 🟩 Feito | Seguranca | Impedir versionamento do `.env` |
 | 🟩 Feito | Teste | Testes unitarios: `isInsideROI`, `filterByTime`, parse CSV e cache por bbox |
 | 🟥 Pendente | Teste | Testes de integracao: fluxo fetch → parse → filtro → mapa |
