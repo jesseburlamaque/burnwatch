@@ -21,14 +21,27 @@ function layerToFeatureCollection(layer) {
   };
 }
 
-export default function ROIDrawControl({ onROIChange, clearTrigger }) {
+function disableAllModes(map) {
+  if (!map || !map.pm) return;
+  map.pm.disableDraw();
+  map.pm.disableGlobalEditMode();
+  map.pm.disableGlobalDragMode();
+  map.pm.disableGlobalRemovalMode();
+}
+
+export default function ROIDrawControl({ onROIChange, onModeChange, command }) {
   const map = useMap();
   const activeLayerRef = useRef(null);
   const onROIChangeRef = useRef(onROIChange);
+  const onModeChangeRef = useRef(onModeChange);
 
   useEffect(() => {
     onROIChangeRef.current = onROIChange;
   }, [onROIChange]);
+
+  useEffect(() => {
+    onModeChangeRef.current = onModeChange;
+  }, [onModeChange]);
 
   useEffect(() => {
     if (!map || !map.pm) return undefined;
@@ -58,6 +71,12 @@ export default function ROIDrawControl({ onROIChange, clearTrigger }) {
 
     const emitLayerROI = layer => {
       onROIChangeRef.current(layerToFeatureCollection(layer));
+    };
+
+    const emitMode = mode => {
+      if (onModeChangeRef.current) {
+        onModeChangeRef.current(mode);
+      }
     };
 
     const handleLayerUpdate = event => {
@@ -97,52 +116,109 @@ export default function ROIDrawControl({ onROIChange, clearTrigger }) {
       }
     };
 
+    const handleDrawToggle = event => {
+      if (event.enabled && (event.shape === 'Polygon' || event.shape === 'Rectangle')) {
+        emitMode(event.shape);
+      } else if (!event.enabled) {
+        emitMode('idle');
+      }
+    };
+
+    const handleEditToggle = event => {
+      emitMode(event.enabled ? 'Edit' : 'idle');
+    };
+
+    const handleDragToggle = event => {
+      emitMode(event.enabled ? 'Drag' : 'idle');
+    };
+
+    const handleRemoveToggle = event => {
+      emitMode(event.enabled ? 'Remove' : 'idle');
+    };
+
     map.on('pm:create', handleCreate);
     map.on('pm:remove', handleRemove);
+    map.on('pm:globaldrawmodetoggled', handleDrawToggle);
+    map.on('pm:globaleditmodetoggled', handleEditToggle);
+    map.on('pm:globaldragmodetoggled', handleDragToggle);
+    map.on('pm:globalremovalmodetoggled', handleRemoveToggle);
 
     return () => {
       map.off('pm:create', handleCreate);
       map.off('pm:remove', handleRemove);
+      map.off('pm:globaldrawmodetoggled', handleDrawToggle);
+      map.off('pm:globaleditmodetoggled', handleEditToggle);
+      map.off('pm:globaldragmodetoggled', handleDragToggle);
+      map.off('pm:globalremovalmodetoggled', handleRemoveToggle);
       detachLayer(activeLayerRef.current);
       activeLayerRef.current = null;
+      disableAllModes(map);
       if (map.pm) {
-        map.pm.disableDraw();
-        map.pm.disableGlobalEditMode();
-        map.pm.disableGlobalDragMode();
-        map.pm.disableGlobalRemovalMode();
         map.pm.removeControls();
       }
     };
   }, [map]);
 
   useEffect(() => {
-    if (!clearTrigger || !map) return;
+    if (!command || !command.id || !map || !map.pm) return;
 
-    if (activeLayerRef.current) {
-      activeLayerRef.current.off('pm:edit');
-      activeLayerRef.current.off('pm:dragend');
-      if (map.hasLayer(activeLayerRef.current)) {
-        map.removeLayer(activeLayerRef.current);
+    const { type } = command;
+
+    if (type === 'clear') {
+      if (activeLayerRef.current) {
+        activeLayerRef.current.off('pm:edit');
+        activeLayerRef.current.off('pm:dragend');
+        if (map.hasLayer(activeLayerRef.current)) {
+          map.removeLayer(activeLayerRef.current);
+        }
+        activeLayerRef.current = null;
       }
-      activeLayerRef.current = null;
+      disableAllModes(map);
+      if (onModeChangeRef.current) onModeChangeRef.current('idle');
+      return;
     }
 
-    if (map.pm) {
-      map.pm.disableDraw();
-      map.pm.disableGlobalEditMode();
-      map.pm.disableGlobalDragMode();
-      map.pm.disableGlobalRemovalMode();
+    if (type === 'cancel') {
+      disableAllModes(map);
+      if (onModeChangeRef.current) onModeChangeRef.current('idle');
+      return;
     }
-  }, [clearTrigger, map]);
+
+    if (type === 'polygon' || type === 'rectangle') {
+      const shape = type === 'polygon' ? 'Polygon' : 'Rectangle';
+      const isSameDrawActive =
+        map.pm.globalDrawModeEnabled() && map.pm.Draw.getActiveShape() === shape;
+
+      disableAllModes(map);
+      if (!isSameDrawActive) {
+        map.pm.enableDraw(shape);
+      }
+      return;
+    }
+
+    if (type === 'edit') {
+      if (!activeLayerRef.current) return;
+      const wasEditing = map.pm.globalEditModeEnabled();
+      disableAllModes(map);
+      if (!wasEditing) {
+        map.pm.enableGlobalEditMode();
+      }
+    }
+  }, [command, map]);
 
   return null;
 }
 
 ROIDrawControl.propTypes = {
   onROIChange: PropTypes.func.isRequired,
-  clearTrigger: PropTypes.number,
+  onModeChange: PropTypes.func,
+  command: PropTypes.shape({
+    type: PropTypes.oneOf(['polygon', 'rectangle', 'edit', 'cancel', 'clear']).isRequired,
+    id: PropTypes.number.isRequired,
+  }),
 };
 
 ROIDrawControl.defaultProps = {
-  clearTrigger: 0,
+  onModeChange: null,
+  command: null,
 };

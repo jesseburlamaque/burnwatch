@@ -1,6 +1,7 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { MapContainer, TileLayer, LayersControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import './App.css';
 
 import { useFireData } from './useFireData';
 import { filterByTime } from './geoUtils';
@@ -8,16 +9,30 @@ import { SENSOR_TYPES, sensorColors } from './mapConfig';
 import ROIDrawControl from './ROIDrawControl';
 import SensorMarkers from './SensorMarkers';
 import TimeFilter from './TimeFilter';
+import KeyboardBar from './KeyboardBar';
 
 const { Overlay } = LayersControl;
 
 const INITIAL_CENTER = [-14.2, -51.9];
 const INITIAL_ZOOM = 4;
 
+function isEditableTarget(target) {
+  if (!target) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (target.type || '').toLowerCase();
+    return type !== 'radio' && type !== 'checkbox' && type !== 'button';
+  }
+  return false;
+}
+
 function App() {
   const [roi, setRoi] = useState(null);
   const [timeFilter, setTimeFilter] = useState('all');
-  const [clearTrigger, setClearTrigger] = useState(0);
+  const [activeMode, setActiveMode] = useState('idle');
+  const [command, setCommand] = useState(null);
 
   const { fireData, loading, error, sensorErrors } = useFireData(roi);
 
@@ -26,117 +41,163 @@ function App() {
     [fireData, timeFilter]
   );
 
+  const issueCommand = useCallback(type => {
+    if (type === 'clear') {
+      setRoi(null);
+    }
+    setCommand(prev => ({ type, id: (prev ? prev.id : 0) + 1 }));
+  }, []);
+
   const handleROIChange = useCallback(nextROI => {
     setRoi(nextROI);
   }, []);
 
-  const handleClearROI = () => {
-    setRoi(null);
-    setClearTrigger(prev => prev + 1);
-  };
+  const handleModeChange = useCallback(nextMode => {
+    setActiveMode(nextMode);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+
+      const key = event.key.toLowerCase();
+
+      if (key === 'p') {
+        event.preventDefault();
+        issueCommand('polygon');
+      } else if (key === 'r') {
+        event.preventDefault();
+        issueCommand('rectangle');
+      } else if (key === 'e' && roi) {
+        event.preventDefault();
+        issueCommand('edit');
+      } else if (key === 'x' && roi) {
+        event.preventDefault();
+        issueCommand('clear');
+      } else if (key === 'escape') {
+        issueCommand('cancel');
+      } else if (key === '1') {
+        setTimeFilter('all');
+      } else if (key === '2') {
+        setTimeFilter('24h');
+      } else if (key === '3') {
+        setTimeFilter('48h');
+      } else if (key === '4') {
+        setTimeFilter('72h');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [issueCommand, roi]);
+
+  let statusDotClass = 'status-dot';
+  let statusText = 'Desenhe um polígono (P) ou retângulo (R) no mapa para consultar os focos de calor.';
+
+  if (roi && loading) {
+    statusDotClass = 'status-dot status-dot--loading';
+    statusText = 'Buscando focos de calor na área selecionada...';
+  } else if (roi && error) {
+    statusDotClass = 'status-dot status-dot--error';
+    statusText = 'Ajuste ou redesenhe a área no mapa para tentar novamente.';
+  } else if (roi) {
+    statusDotClass = 'status-dot status-dot--active';
+    statusText =
+      visibleCount > 0
+        ? `${visibleCount} foco(s) exibido(s) na área selecionada.`
+        : 'Nenhum foco de calor detectado nessa área para o período filtrado.';
+  }
 
   return (
-    <div style={{ padding: '0 12px 12px' }}>
-      <h2 style={{ margin: '12px 0 8px' }}>Burn Watch - FIRMS Fire Data Viewer</h2>
+    <div className="app-shell">
+      <a href="#burnwatch-map" className="skip-link">
+        Pular para o mapa
+      </a>
 
-      <div
-        style={{
-          backgroundColor: roi ? '#f0f9ff' : '#f8fafc',
-          border: `1px solid ${roi ? '#bae6fd' : '#e2e8f0'}`,
-          color: '#1e293b',
-          padding: '10px 14px',
-          borderRadius: '8px',
-          margin: '8px 0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <span>
-          {!roi && '✏️ Desenhe um polígono ou retângulo no mapa (menu à esquerda) para consultar os focos de calor de qualquer região.'}
-          {roi && loading && '🔥 Buscando focos de calor na área selecionada...'}
-          {roi && !loading && !error && (
-            visibleCount > 0
-              ? `🔥 ${visibleCount} foco(s) exibido(s) na área selecionada.`
-              : '✅ Nenhum foco de calor detectado nessa área para o período filtrado.'
-          )}
-          {roi && !loading && error && '⚠️ Ajuste ou redesenhe a área no mapa para tentar novamente.'}
-        </span>
+      <header className="app-header">
+        <div className="app-brand">
+          <h1 className="app-title">BurnWatch</h1>
+          <span className="app-badge" aria-label="Dados em tempo quase real da NASA FIRMS">
+            FIRMS NRT
+          </span>
+        </div>
 
-        {roi && (
+        <div className="app-header-actions" role="toolbar" aria-label="Ferramentas da área de interesse">
           <button
             type="button"
-            onClick={handleClearROI}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#fff',
-              color: '#0f172a',
-              cursor: 'pointer',
-              fontWeight: 'bold',
-            }}
+            className={`om-btn${activeMode === 'Polygon' ? ' om-btn--active' : ''}`}
+            onClick={() => issueCommand('polygon')}
+            aria-pressed={activeMode === 'Polygon'}
+            aria-label="Desenhar polígono no mapa (tecla P)"
           >
-            Limpar área
+            <kbd className="om-kbd" aria-hidden="true">P</kbd>
+            <span>Polígono</span>
           </button>
-        )}
-      </div>
 
-      {error && (
-        <div
-          role="alert"
-          style={{
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            padding: '10px 14px',
-            borderRadius: '8px',
-            margin: '8px 0',
-          }}
-        >
-          🚨 Ocorreu um erro ao carregar os focos de calor: {error.message}
-        </div>
-      )}
-
-      {sensorErrors.length > 0 && (
-        <div
-          role="status"
-          style={{
-            backgroundColor: '#fff3cd',
-            color: '#856404',
-            padding: '10px 15px',
-            borderRadius: '8px',
-            margin: '8px 0',
-          }}
-        >
-          ⚠️ Dados parciais: sem dados de {sensorErrors.join(', ')}.
-        </div>
-      )}
-
-      <TimeFilter timeFilter={timeFilter} setTimeFilter={setTimeFilter} />
-
-      <div style={{ position: 'relative' }}>
-        {loading && (
-          <div
-            role="status"
-            style={{
-              position: 'absolute',
-              top: '12px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 1000,
-              backgroundColor: 'rgba(15, 23, 42, 0.88)',
-              color: '#fff',
-              padding: '8px 16px',
-              borderRadius: '999px',
-              fontSize: '0.9rem',
-              pointerEvents: 'none',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-            }}
+          <button
+            type="button"
+            className={`om-btn${activeMode === 'Rectangle' ? ' om-btn--active' : ''}`}
+            onClick={() => issueCommand('rectangle')}
+            aria-pressed={activeMode === 'Rectangle'}
+            aria-label="Desenhar retângulo no mapa (tecla R)"
           >
-            🔥 Carregando focos de calor...
+            <kbd className="om-kbd" aria-hidden="true">R</kbd>
+            <span>Retângulo</span>
+          </button>
+
+          {roi && (
+            <button
+              type="button"
+              className="om-btn om-btn--danger"
+              onClick={() => issueCommand('clear')}
+              aria-label="Limpar área desenhada (tecla X)"
+            >
+              <kbd className="om-kbd" aria-hidden="true">X</kbd>
+              <span>Limpar área</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      <section className="app-toolbar" aria-label="Status da consulta e filtro temporal">
+        <div
+          className={`status-pill${roi ? ' status-pill--active' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className={statusDotClass} aria-hidden="true" />
+          <span>{statusText}</span>
+        </div>
+
+        <TimeFilter timeFilter={timeFilter} setTimeFilter={setTimeFilter} />
+      </section>
+
+      {(error || sensorErrors.length > 0) && (
+        <div className="alert-stack">
+          {error && (
+            <div role="alert" aria-live="assertive" className="om-alert om-alert--error">
+              Erro ao carregar os focos de calor: {error.message}
+            </div>
+          )}
+
+          {sensorErrors.length > 0 && (
+            <div role="status" aria-live="polite" className="om-alert om-alert--warning">
+              Dados parciais: sem dados de {sensorErrors.join(', ')}.
+            </div>
+          )}
+        </div>
+      )}
+
+      <main
+        id="burnwatch-map"
+        className="map-main"
+        tabIndex={-1}
+        aria-label="Mapa interativo de focos de calor"
+      >
+        {loading && (
+          <div role="status" aria-live="polite" className="map-loading-pill">
+            Carregando focos de calor...
           </div>
         )}
 
@@ -144,9 +205,13 @@ function App() {
           center={INITIAL_CENTER}
           zoom={INITIAL_ZOOM}
           worldCopyJump
-          style={{ height: '78vh', width: '100%' }}
+          className="map-container"
         >
-          <ROIDrawControl onROIChange={handleROIChange} clearTrigger={clearTrigger} />
+          <ROIDrawControl
+            onROIChange={handleROIChange}
+            onModeChange={handleModeChange}
+            command={command}
+          />
 
           <TileLayer
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -165,7 +230,9 @@ function App() {
             ))}
           </LayersControl>
         </MapContainer>
-      </div>
+      </main>
+
+      <KeyboardBar activeMode={activeMode} hasROI={Boolean(roi)} onCommand={issueCommand} />
     </div>
   );
 }
